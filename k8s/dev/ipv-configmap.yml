@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ipv-config
+  namespace: dev
+data:
+  CONTAINER_NAME: "dev"
+  AI_DATABASE: "ixm_ai_dev"
+  INGESTION_DATABASE: "ixm_ingestion_dev"
+  CONFIGURATION_DB_HOST: "postgres-revenue-ai-all-eus-002.postgres.database.azure.com"
+  CONFIGURATION_DB_PORT: "5432"
+  CONFIGURATION_DB_NAME: "ConfigurationDb_Dev"
+  CONFIGURATION_DB_USERNAME: "pgadmin"
+  PIPELINE_CONFIG_TABLE_NAME: "cookbook_profile_settings"
+  COOKBOOK_BLOB_PATH: "ipv/CookBook_IPV_UseCase_Arbs.xlsx"
+  DB_INGESTION_SCHEMA: "generic_model"
+  DB_AI_SCHEMA: "generic_model"
+  BLOB_NAME : "ipv/ingestion.json"
+  PRISM_JSON_BLOB_NAME : "ipv/ingestion_prism.json"
+  MDM_JSON_BLOB_NAME : "ipv/ingestion_mdm.json"
+  RAI_JSON_BLOB_NAME : "ipv/ingestion_rai.json"

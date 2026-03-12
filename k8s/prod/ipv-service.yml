@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ipv-service
+  namespace: prod
+spec:
+  type: ClusterIP
+  selector:
+    app: ipv-service
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 5000

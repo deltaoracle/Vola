@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ipv-config
+  namespace: prod
+data:
+  CONTAINER_NAME: "prod"
+  AI_DATABASE: "ixm_ai_prod"
+  INGESTION_DATABASE: "ixm_ingestion_prod"
+  COOKBOOK_BLOB_PATH: "ipv/CookBook_IPV_UseCase_Arbs.xlsx"
+  DB_INGESTION_SCHEMA: "generic_model"
+  DB_AI_SCHEMA: "generic_model"
+  BLOB_NAME : "ipv/ingestion.json"
+  PRISM_JSON_BLOB_NAME : "ipv/ingestion_prism.json"
+  MDM_JSON_BLOB_NAME : "ipv/ingestion_mdm.json"
+  RAI_JSON_BLOB_NAME : "ipv/ingestion_rai.json"

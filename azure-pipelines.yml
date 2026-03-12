@@ -1,0 +1,228 @@
+trigger:
+  branches:
+    include:
+      - main
+
+stages:
+- stage: BuildAndPushDocker
+  displayName: "Build and Push Docker Image"
+  jobs:
+  - job: BuildAndPushService
+    displayName: "Build and Push Service"
+    pool:
+      vmImage: 'ubuntu-latest'
+    steps:
+    - task: Docker@2
+      displayName: "Build and Push Service"
+      inputs:
+        containerRegistry: 'acr-connection'
+        command: 'buildAndPush'
+        repository: 'ipv-service'
+        dockerfile: 'Dockerfile'
+        buildContext: '$(System.DefaultWorkingDirectory)'
+        tags: |
+          latest
+          $(Build.BuildId)
+
+- stage: DeployToDev
+  displayName: "Deploy to Dev"
+  dependsOn: BuildAndPushDocker
+  jobs:
+  - deployment: DeployDevService
+    displayName: "Deploy Service to Dev"
+    environment: 'dev'
+    pool:
+      vmImage: 'ubuntu-latest'
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - checkout: self
+          - task: KubernetesManifest@0
+            displayName: "Apply ConfigMap for Dev"
+            inputs:
+              kubernetesServiceConnection: 'kube-config-dev'
+              action: 'deploy'
+              manifests: |
+                k8s/dev/ipv-configmap.yml
+              namespace: 'dev'
+          - task: KubernetesManifest@0
+            displayName: "Apply ServiceAccount (Dev)"
+            inputs:
+              kubernetesServiceConnection: 'kube-config-dev'
+              action: 'deploy'
+              manifests: |
+                k8s/dev/serviceaccount.yml
+              namespace: 'dev'
+          - task: KubernetesManifest@0
+            displayName: "Apply SecretProviderClass (Dev)"
+            inputs:
+              kubernetesServiceConnection: 'kube-config-dev'
+              action: 'deploy'
+              manifests: |
+                k8s/dev/secretproviderclass.yml
+              namespace: 'dev'
+          - task: KubernetesManifest@0
+            displayName: "Deploy Service to Dev"
+            inputs:
+              kubernetesServiceConnection: 'kube-config-dev'
+              manifests: |
+                k8s/dev/ipv-deployment.yml
+                k8s/dev/ipv-service.yml
+                k8s/dev/ipv-ingress.yml
+              containers: 'acrrevenueaialleus001.azurecr.io/ipv-service:$(Build.BuildId)'
+              namespace: 'dev'
+              rolloutStatusTimeout: 1200
+
+- stage: DeployToStageUAT
+  displayName: "Deploy to Stage UAT"
+  dependsOn: DeployToDev
+  condition: succeeded()
+  jobs:
+  - deployment: DeployStageUATService
+    displayName: "Deploy Service to Stage UAT"
+    environment: 'stage-uat'
+    pool:
+      vmImage: 'ubuntu-latest'
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - checkout: self
+          - task: KubernetesManifest@0
+            displayName: "Apply ConfigMap for Dev"
+            inputs:
+              kubernetesServiceConnection: 'kube-config-dev'
+              action: 'deploy'
+              manifests: |
+                k8s/stage-uat/ipv-configmap.yml
+              namespace: 'stage-uat'
+          - task: KubernetesManifest@0
+            displayName: "Apply ServiceAccount (Stage UAT)"
+            inputs:
+              kubernetesServiceConnection: 'kube-config-dev'
+              action: 'deploy'
+              manifests: |
+                k8s/stage-uat/serviceaccount.yml
+              namespace: 'stage-uat'
+          - task: KubernetesManifest@0
+            displayName: "Apply SecretProviderClass (Stage UAT)"
+            inputs:
+              kubernetesServiceConnection: 'kube-config-dev'
+              action: 'deploy'
+              manifests: |
+                k8s/stage-uat/secretproviderclass.yml
+              namespace: 'stage-uat'
+          - task: KubernetesManifest@0
+            displayName: "Deploy Service to Stage UAT"
+            inputs:
+              kubernetesServiceConnection: 'kube-config-dev'
+              manifests: |
+                k8s/stage-uat/ipv-deployment.yml
+                k8s/stage-uat/ipv-service.yml
+                k8s/stage-uat/ipv-ingress.yml
+              containers: 'acrrevenueaialleus001.azurecr.io/ipv-service:$(Build.BuildId)'
+              namespace: 'stage-uat'
+              rolloutStatusTimeout: 1200
+
+- stage: DeployToTest
+  displayName: "Deploy to Test"
+  dependsOn: DeployToStageUAT
+  condition: succeeded()
+  jobs:
+  - deployment: DeployTestService
+    displayName: "Deploy Service to Test"
+    environment: 'test'
+    pool:
+      vmImage: 'ubuntu-latest'
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - checkout: self
+          - task: KubernetesManifest@0
+            displayName: "Apply ConfigMap for Dev"
+            inputs:
+              kubernetesServiceConnection: 'kube-config-dev'
+              action: 'deploy'
+              manifests: |
+                k8s/test/ipv-configmap.yml
+              namespace: 'test'
+          - task: KubernetesManifest@0
+            displayName: "Apply ServiceAccount (Test)"
+            inputs:
+              kubernetesServiceConnection: 'kube-config-dev'
+              action: 'deploy'
+              manifests: |
+                k8s/test/serviceaccount.yml
+              namespace: 'test'
+          - task: KubernetesManifest@0
+            displayName: "Apply SecretProviderClass (Test)"
+            inputs:
+              kubernetesServiceConnection: 'kube-config-dev'
+              action: 'deploy'
+              manifests: |
+                k8s/test/secretproviderclass.yml
+              namespace: 'test'
+          - task: KubernetesManifest@0
+            displayName: "Deploy Service to Test"
+            inputs:
+              kubernetesServiceConnection: 'kube-config-dev'
+              manifests: |
+                k8s/test/ipv-deployment.yml
+                k8s/test/ipv-service.yml
+                k8s/test/ipv-ingress.yml
+              containers: 'acrrevenueaialleus001.azurecr.io/ipv-service:$(Build.BuildId)'
+              namespace: 'test'
+              rolloutStatusTimeout: 1200
+
+- stage: DeployToProd
+  displayName: "Deploy to Prod"
+  dependsOn: DeployToTest
+  condition: succeeded()
+  jobs:
+  - deployment: DeployProdService
+    displayName: "Deploy Service to Prod"
+    environment: 'prod'
+    pool:
+      vmImage: 'ubuntu-latest'
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - checkout: self
+          - task: KubernetesManifest@0
+            displayName: "Apply ConfigMap for Dev"
+            inputs:
+              kubernetesServiceConnection: 'kube-config-dev'
+              action: 'deploy'
+              manifests: |
+                k8s/prod/ipv-configmap.yml
+              namespace: 'prod'
+          - task: KubernetesManifest@0
+            displayName: "Apply ServiceAccount (Prod)"
+            inputs:
+              kubernetesServiceConnection: 'kube-config-dev'
+              action: 'deploy'
+              manifests: |
+                k8s/prod/serviceaccount.yml
+              namespace: 'prod'
+          - task: KubernetesManifest@0
+            displayName: "Apply SecretProviderClass (Prod)"
+            inputs:
+              kubernetesServiceConnection: 'kube-config-dev'
+              action: 'deploy'
+              manifests: |
+                k8s/prod/secretproviderclass.yml
+              namespace: 'prod'
+          - task: KubernetesManifest@0
+            displayName: "Deploy Service to Prod"
+            inputs:
+              kubernetesServiceConnection: 'kube-config-dev'
+              manifests: |
+                k8s/prod/ipv-deployment.yml
+                k8s/prod/ipv-service.yml
+                k8s/prod/ipv-ingress.yml
+              containers: 'acrrevenueaialleus001.azurecr.io/ipv-service:$(Build.BuildId)'
+              namespace: 'prod'
+              rolloutStatusTimeout: 1200

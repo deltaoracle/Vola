@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ipv-service
+  namespace: prod
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ipv-service
+  template:
+    metadata:
+      labels:
+        app: ipv-service
+    spec:
+      serviceAccountName: ipv-sa
+      terminationGracePeriodSeconds: 30
+
+      volumes:
+        - name: ipv-secrets-vol
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: ipv-secrets
+
+      imagePullSecrets:
+        - name: acr-pull-secret
+
+      containers:
+        - name: ipv-service
+          image: acrrevenueaialleus001.azurecr.io/ipv-service:imageTag
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: ipv-local
+              containerPort: 5000
+          volumeMounts:
+            - name: ipv-secrets-vol
+              mountPath: /mnt/secrets-store
+              readOnly: true
+          envFrom:
+            - secretRef:
+                name: ipv-secrets
+                optional: true
+            - configMapRef:
+                name: ipv-config
